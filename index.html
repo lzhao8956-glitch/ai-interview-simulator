@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI模拟面试官 — 大厂面试模拟器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:#0f0f1a;color:#e0e0e0;min-height:100vh;display:flex;justify-content:center;align-items:center}
+#app{width:100%;max-width:480px;min-height:100vh;background:#1a1a2e;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.header{background:linear-gradient(135deg,#16213e,#0f3460);padding:16px 20px;text-align:center;border-bottom:1px solid #1a3a6a;flex-shrink:0}
+.header h1{font-size:18px;color:#e94560;font-weight:700;letter-spacing:2px}
+.header .sub{font-size:11px;color:#6b8dad;margin-top:2px}
+.stats{display:flex;justify-content:space-around;padding:8px 10px;background:#1e1e36;border-bottom:1px solid #2a2a4a;font-size:12px;flex-shrink:0}
+.stat-item{text-align:center}
+.stat-item .num{color:#e94560;font-weight:700;font-size:14px}
+.stat-item .label{color:#6b8dad;font-size:10px}
+.chat-area{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:#16162a}
+.msg{max-width:85%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.5;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.bot{background:#1e2a4a;align-self:flex-start;border-bottom-left-radius:4px;border:1px solid #2a3a5a}
+.msg.bot .role{font-size:10px;color:#6b8dad;margin-bottom:3px}
+.msg.user{background:#2d1f3d;align-self:flex-end;border-bottom-right-radius:4px;border:1px solid #3d2f5d}
+.msg.system{background:transparent;align-self:center;color:#6b8dad;font-size:12px;text-align:center}
+.msg .tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;margin-left:6px}
+.tag.positive{background:#1a3a2a;color:#4caf50}
+.tag.negative{background:#3a1a2a;color:#f44336}
+.input-area{background:#1e1e36;padding:10px;border-top:1px solid #2a2a4a;flex-shrink:0}
+.input-row{display:flex;gap:8px}
+.input-area textarea{flex:1;padding:10px 12px;border-radius:8px;border:1px solid #3a3a5a;background:#16162a;color:#e0e0e0;font-size:14px;resize:none;outline:none;min-height:44px;max-height:100px;font-family:inherit;line-height:1.4}
+.input-area textarea:focus{border-color:#e94560}
+.send-btn{width:44px;height:44px;border-radius:8px;border:none;background:#e94560;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.send-btn:disabled{opacity:.4;cursor:default}
+.choices{padding:4px 0;display:flex;flex-wrap:wrap;gap:6px}
+.choice-btn{padding:6px 12px;border-radius:16px;border:1px solid #3a3a5a;background:#1a1a2e;color:#9ab0d0;font-size:12px;cursor:pointer;transition:all .2s}
+.choice-btn:hover{border-color:#e94560;color:#e94560;background:#2a1a2e}
+.result-screen{display:none;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:30px 20px;background:#16162a}
+.result-screen.show{display:flex}
+.result-score{font-size:72px;font-weight:800;margin:10px 0}
+.result-score.pass{color:#4caf50}
+.result-score.fail{color:#f44336}
+.result-detail{text-align:center;max-width:360px}
+.result-detail p{color:#9ab0d0;font-size:14px;line-height:1.6;margin:6px 0}
+.result-detail .verdict{font-size:18px;font-weight:700;margin:12px 0}
+.restart-btn{margin-top:20px;padding:12px 32px;border-radius:8px;border:none;background:#e94560;color:#fff;font-size:15px;cursor:pointer}
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:100;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal{background:#1e1e36;border-radius:12px;padding:24px;max-width:400px;width:90%;border:1px solid #2a2a4a;max-height:80vh;overflow-y:auto}
+.modal h2{color:#e94560;font-size:16px;margin-bottom:12px}
+.modal label{display:block;font-size:13px;color:#9ab0d0;margin:10px 0 4px}
+.modal select,.modal input[type=range]{width:100%;padding:8px;border-radius:6px;border:1px solid #3a3a5a;background:#16162a;color:#e0e0e0;font-size:13px;outline:none}
+.modal .range-row{display:flex;gap:10px;align-items:center}
+.modal .range-row span{font-size:12px;color:#6b8dad;min-width:20px;text-align:center}
+.modal .btn-primary{padding:10px 24px;border-radius:6px;border:none;background:#e94560;color:#fff;font-size:14px;cursor:pointer;margin-top:14px;width:100%}
+.settings-btn{position:absolute;top:14px;right:14px;background:none;border:none;color:#6b8dad;font-size:20px;cursor:pointer;z-index:10}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2a2a4a;border-radius:2px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div class="header" style="position:relative">
+  <h1>🤖 AI模拟面试官</h1>
+  <div class="sub">大厂技术面试 · 真实场景模拟</div>
+  <button class="settings-btn" onclick="showSettings()">⚙️</button>
+</div>
+
+<div class="stats">
+  <div class="stat-item"><div class="num" id="roundNum">1/5</div><div class="label">轮次</div></div>
+  <div class="stat-item"><div class="num" id="scoreNum">0</div><div class="label">评分</div></div>
+  <div class="stat-item"><div class="num" id="levelDisplay">中级</div><div class="label">难度</div></div>
+</div>
+
+<div class="chat-area" id="chatArea"></div>
+
+<div class="result-screen" id="resultScreen">
+  <div style="font-size:48px" id="resultEmoji">🎉</div>
+  <div class="result-score" id="resultScore">0</div>
+  <div class="result-detail">
+    <div class="verdict" id="resultVerdict">未通过</div>
+    <p id="resultDetail">感谢参与本次面试。</p>
+  </div>
+  <button class="restart-btn" onclick="startInterview()">🔄 再来一次</button>
+</div>
+
+<div class="input-area" id="inputArea">
+  <div class="input-row">
+    <textarea id="userInput" rows="1" placeholder="输入你的回答..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+  </div>
+  <div class="choices" id="choicesArea"></div>
+</div>
+
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2>⚙️ 面试设置</h2>
+    <label>岗位方向</label>
+    <select id="jobField">
+      <option value="frontend">前端开发</option>
+      <option value="backend">后端开发</option>
+      <option value="fullstack" selected>全栈开发</option>
+      <option value="algorithm">算法工程师</option>
+      <option value="devops">运维/DevOps</option>
+      <option value="product">产品经理</option>
+    </select>
+    <label>面试难度</label>
+    <select id="difficultyLevel">
+      <option value="junior">初级 (0-2年)</option>
+      <option value="mid" selected>中级 (3-5年)</option>
+      <option value="senior">高级 (5-8年)</option>
+      <option value="staff">专家/架构师</option>
+    </select>
+    <label>面试风格</label>
+    <select id="interviewStyle">
+      <option value="standard" selected>标准模式</option>
+      <option value="aggressive">压力面试</option>
+      <option value="friendly">温和引导</option>
+    </select>
+    <label>公司文化</label>
+    <select id="companyCulture">
+      <option value="bigtech" selected>大厂(阿里/腾讯/字节)</option>
+      <option value="startup">创业公司</option>
+      <option value="foreign">外企</option>
+      <option value="state">国企/银行</option>
+    </select>
+    <label>面试轮数</label>
+    <div class="range-row">
+      <span>3</span>
+      <input type="range" id="totalRounds" min="3" max="8" value="5">
+      <span id="roundsDisplay">5</span>
+    </div>
+    <button class="btn-primary" onclick="applySettings()">✅ 开始面试</button>
+  </div>
+</div>
+
+<script>
+const LEVEL_MAP = {junior:'初级',mid:'中级',senior:'高级',staff:'专家'};
+const DIFFICULTY_SCORE = {junior:1,mid:2,senior:3,staff:4};
+
+const QUESTION_BANK = {
+  frontend: {
+    junior:['CSS盒模型解释一下','闭包是什么？实际项目怎么用','事件冒泡和捕获的区别','怎么实现居中','Promise和回调的区别'],
+    mid:['虚拟DOM的原理和diff算法','Vue/React的生命周期对比','前端性能优化怎么做','webpack打包优化策略','跨域解决方案'],
+    senior:['微前端架构设计','SSR和CSR的取舍','前端监控体系搭建','大型应用状态管理','低代码平台设计思路'],
+    staff:['前端架构演进方向','性能 profiling 方法论','工程化体系建设','跨端方案对比','技术选型决策框架']
+  },
+  backend: {
+    junior:['HTTP状态码有哪些','RESTful API设计原则','数据库索引原理','JWT认证流程','Linux常用命令'],
+    mid:['分布式事务方案','缓存策略(Redis)','消息队列选型','数据库分库分表','微服务拆分原则'],
+    senior:['高可用架构设计','CAP理论与实际取舍','分布式锁实现','全链路压测方案','容灾/多活架构'],
+    staff:['万亿级数据架构','成本优化方法论','中间件自研决策','组织级架构治理','SLA保障体系']
+  },
+  fullstack: {
+    junior:['前后端联调方式','HTTP请求流程','数据库CRUD操作','Git工作流','RESTful API设计'],
+    mid:['全栈项目架构','CI/CD流程','Docker容器化','GraphQL vs REST','认证鉴权体系'],
+    senior:['Serverless架构','微前端+微服务','技术方案设计','可观测性体系','跨部门协作架构'],
+    staff:['技术战略规划','多团队架构治理','技术文化建设','系统韧性设计','成本效能优化']
+  },
+  algorithm: {
+    junior:['数组和链表区别','排序算法复杂度','栈/队列应用','哈希表冲突解决','二分查找'],
+    mid:['动态规划入门','图论基础算法','树/B+树应用','字符串匹配','设计模式实现'],
+    senior:['海量数据处理','分布式算法','ML基础算法','系统设计(限流/降级)','数据一致性算法'],
+    staff:['AI工程化落地','推荐系统架构','搜索ranking','实时计算框架','核心技术攻坚']
+  },
+  devops: {
+    junior:['Linux常用命令','Docker基础操作','CI/CD概念','网络协议基础','Git基本操作'],
+    mid:['K8s集群管理','监控告警体系','日志收集方案','自动化运维','安全加固'],
+    senior:['云原生架构','SRE方法论','混沌工程','容量规划','多集群管理'],
+    staff:['基础设施即代码','运维体系建设','成本优化','故障自愈','平台工程']
+  },
+  product: {
+    junior:['PRD怎么写','用户调研方法','数据指标定义','竞品分析框架','MVP设计'],
+    mid:['需求优先级排序','A/B实验设计','用研方法论','功能上线评估','跨部门推动'],
+    senior:['产品战略规划','增长黑客','商业模式设计','数据驱动决策','团队管理'],
+    staff:['产品矩阵管理','行业趋势判断','组织能力建设','商业价值闭环','创新方法论']
+  }
+};
+
+const PRESSURE_FOLLOWUPS = [
+  '这个方案有没有考虑过边界情况？',
+  '如果并发量再大10倍呢？',
+  '你觉得你的方案最优吗？有什么trade-off？',
+  '你刚才说的方案，在实际落地中遇到过什么问题？',
+  '如果是你，会怎么优化现有系统？'
+];
+
+const FRIENDLY_HINTS = [
+  '思路不错，要不要再想想有没有更好的方案？',
+  '接近了，试试从另一个角度思考',
+  '很好，再深入一点就更好了',
+  '你提到的这个点很关键，展开说说',
+  '这个方向是对的，补充一下实现细节？'
+];
+
+const state = {
+  jobField:'fullstack', difficulty:'mid', style:'standard',
+  culture:'bigtech', totalRounds:5,
+  round:0, score:0, questions:[], totalRuns:5,
+  inProgress:false
+};
+
+function showSettings(){
+  document.getElementById('settingsModal').classList.add('show');
+}
+
+function applySettings(){
+  state.jobField = document.getElementById('jobField').value;
+  state.difficulty = document.getElementById('difficultyLevel').value;
+  state.style = document.getElementById('interviewStyle').value;
+  state.culture = document.getElementById('companyCulture').value;
+  state.totalRounds = parseInt(document.getElementById('totalRounds').value);
+  state.totalRuns = state.totalRounds;
+  document.getElementById('settingsModal').classList.remove('show');
+  startInterview();
+}
+
+function startInterview(){
+  state.round = 0;
+  state.score = 0;
+  state.questions = [];
+  state.inProgress = true;
+
+  document.getElementById('resultScreen').classList.remove('show');
+  document.getElementById('chatArea').innerHTML = '';
+  document.getElementById('inputArea').style.display = 'block';
+  document.getElementById('levelDisplay').textContent = LEVEL_MAP[state.difficulty];
+
+  const cultureIntro = {
+    bigtech:'欢迎参加大厂技术面试。我是今天的面试官。',
+    startup:'欢迎。我们是创业公司，希望你是个全能型选手。',
+    foreign:'Welcome. Let me ask you in Chinese for now.',
+    state:'你好，欢迎参加本次技术面试。'
+  };
+
+  addBotMsg(cultureIntro[state.culture]);
+  setTimeout(() => addBotMsg(`今天一共有${state.totalRounds}轮问答。请放松，开始吧。`), 600);
+  setTimeout(() => nextQuestion(), 1200);
+}
+
+function nextQuestion(){
+  if(state.round >= state.totalRuns){
+    endInterview();
+    return;
+  }
+  state.round++;
+  state.currentQuestion = pickQuestion();
+  state.questions.push({q:state.currentQuestion, a:'', score:0});
+  updateStats();
+
+  const stylePrefix = {
+    standard:'第'+state.round+'题：',
+    aggressive:'（严肃地）好，下一个：',
+    friendly:'来，试试这道：'
+  };
+  addBotMsg(stylePrefix[state.style] + state.currentQuestion);
+  renderChoices(['思考一下','现场回答','请求提示']);
+}
+
+function pickQuestion(){
+  const bank = QUESTION_BANK[state.jobField] || QUESTION_BANK.fullstack;
+  const questions = bank[state.difficulty] || bank.mid;
+  const used = state.questions.map(x => x.q);
+  const available = questions.filter(q => !used.includes(q));
+  if(available.length === 0) return questions[Math.floor(Math.random() * questions.length)];
+  return available[Math.floor(Math.random() * available.length)];
+}
+
+function sendMessage(){
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if(!text || !state.inProgress) return;
+  input.value = '';
+  document.getElementById('choicesArea').innerHTML = '';
+  addUserMsg(text);
+
+  if(state.questions.length > 0){
+    const last = state.questions[state.questions.length-1];
+    last.a = text;
+  }
+
+  const score = evaluateAnswer(text);
+  state.score += score;
+  updateStats();
+
+  setTimeout(() => {
+    let reaction;
+    if(state.style === 'aggressive'){
+      reaction = [
+        '嗯，' + (score > 5 ? '还行' : '一般'),
+        score > 5 ? '继续' : '下一个问题',
+        PRESSURE_FOLLOWUPS[Math.floor(Math.random() * PRESSURE_FOLLOWUPS.length)]
+      ][Math.floor(Math.random() * 3)];
+    } else if(state.style === 'friendly'){
+      reaction = FRIENDLY_HINTS[Math.floor(Math.random() * FRIENDLY_HINTS.length)];
+      if(score > 5) reaction = '回答得不错！' + reaction;
+    } else {
+      reaction = score > 6 ? '好的，了解了。' : score > 3 ? '嗯，可以。' : '行吧。';
+      if(Math.random() > 0.6) reaction += ' 追问一下：' + PRESSURE_FOLLOWUPS[Math.floor(Math.random() * PRESSURE_FOLLOWUPS.length)];
+    }
+    addBotMsg(reaction + (score > 5 ? ' <span class="tag positive">+'+score+'</span>' : ' <span class="tag negative">'+score+'分</span>'));
+    setTimeout(() => nextQuestion(), 1000);
+  }, 500);
+}
+
+function evaluateAnswer(text){
+  if(!text || text.length < 5) return Math.floor(Math.random() * 4) + 1;
+  const len = Math.min(text.length, 200);
+  const hasDetail = /因为|所以|首先|然后|例如|比如|具体|方案|架构|设计|思路|考虑/.test(text);
+  const hasCoding = /代码|实现|demo|示例|github|项目/.test(text);
+  const baseScore = Math.min(10, Math.round(len / 20) + 2);
+  const detailBonus = hasDetail ? 3 : 0;
+  const codingBonus = hasCoding ? 2 : 0;
+  const diff = DIFFICULTY_SCORE[state.difficulty] || 2;
+  return Math.min(10, Math.max(1, Math.round((baseScore + detailBonus + codingBonus) / diff)));
+}
+
+function endInterview(){
+  state.inProgress = false;
+  document.getElementById('inputArea').style.display = 'none';
+
+  const maxScore = state.totalRuns * 10;
+  const passThreshold = maxScore * 0.55;
+  const goodThreshold = maxScore * 0.75;
+  const excellentThreshold = maxScore * 0.9;
+
+  let emoji, verdict, detail;
+  if(state.score >= excellentThreshold){
+    emoji = '🏆'; verdict = '🌟 杰出 — 强烈推荐录用';
+    detail = '你的表现非常出色，技术深度和广度都令人印象深刻。面试官评价：Strong Hire。';
+  } else if(state.score >= goodThreshold){
+    emoji = '🎉'; verdict = '✅ 通过 — 建议录用';
+    detail = '你展现了扎实的技术基础和良好的沟通能力。继续提升系统设计和大规模场景的思考。';
+  } else if(state.score >= passThreshold){
+    emoji = '👍'; verdict = '⚠️ 有潜力 — 待定';
+    detail = '基础还可以，但深度和实战经验需要加强。建议多练系统设计和复杂场景分析。';
+  } else {
+    emoji = '💪'; verdict = '❌ 未通过';
+    detail = '需要系统性地补充技术基础。建议：刷LeetCode+系统设计+项目复盘，3个月后再试。';
+  }
+
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultScore').textContent = state.score + '/' + maxScore;
+  document.getElementById('resultScore').className = 'result-score ' + (state.score >= passThreshold ? 'pass' : 'fail');
+  document.getElementById('resultVerdict').textContent = verdict;
+  document.getElementById('resultDetail').textContent = detail;
+  document.getElementById('resultScreen').classList.add('show');
+}
+
+function addBotMsg(html){
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  div.innerHTML = '<div class="role">🤖 面试官</div>' + html;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addUserMsg(text){
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.innerHTML = text;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function renderChoices(choices){
+  const area = document.getElementById('choicesArea');
+  area.innerHTML = '';
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = c;
+    btn.onclick = () => {
+      document.getElementById('userInput').value = c;
+      document.getElementById('sendBtn').click();
+    };
+    area.appendChild(btn);
+  });
+}
+
+function updateStats(){
+  document.getElementById('roundNum').textContent = state.round + '/' + state.totalRuns;
+  document.getElementById('scoreNum').textContent = state.score;
+}
+
+document.getElementById('totalRounds').addEventListener('input', function(){
+  document.getElementById('roundsDisplay').textContent = this.value;
+});
+
+document.getElementById('userInput').addEventListener('input', function(){
+  this.style.height = 'auto';
+  this.style.height = (this.scrollHeight) + 'px';
+});
+
+document.addEventListener('DOMContentLoaded', () => showSettings());
+</script>
+</body>
+</html>
